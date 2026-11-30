@@ -247,9 +247,20 @@ void(float num) particlefield_burst =
 void() particlefield_think =
 {
 	if (self.finaldest == VEC_ORIGIN)
-		particlefield_burst(floor(0.5 + self.speed / 10));
+	{
+		float accum;
+		self.cnt += self.speed * self.wait;
+		accum = floor(self.cnt);
+		if (accum > 0)
+		{
+			particlefield_burst(accum);
+			self.cnt -= accum;
+		}
+	}
 	else
+	{
 		particlefield_sweep(self.speed);
+	}
 	
 	if (self.state)
 		self.nextthink = time + self.wait;
@@ -294,11 +305,13 @@ void() particlefield_use =
 	if (self.state)
 	{
 		particlefield_get_spot();
+		self.cnt = 0;
 		self.think = particlefield_think;
 		self.nextthink = time + self.wait;
 	}
 	else
 	{
+		self.nextthink = 0;
 		self.buddy = world;
 	}
 }
@@ -409,7 +422,7 @@ void() misc_particlefield_box =
 		self.speed2 = 16;
 	if (!self.wait)
 		self.wait = 0.1;
-	
+		
 	if (self.size == '0 0 0')
 	{
 		if (self.mangle != '0 0 0')
@@ -462,6 +475,8 @@ void() misc_particlefield_box =
 	// innie and outie cancel
 	if (self.spawnflags & (PFIELD_INWARD | PFIELD_OUTWARD) == (PFIELD_INWARD | PFIELD_OUTWARD))
 		self.spawnflags -= 6;
+	
+	self.cnt = 0;
 }
 
 /*QUAKED misc_particlefield (0 .6 1) ? START_ON INWARD OUTWARD BURST
@@ -1175,8 +1190,8 @@ void() target_debris =
 	self.count = zeroconvertdefault(self.count, 3);
 	self.use = target_debris_use;
 	
-	if (!self.volume)
-		self.volume = 1;
+	self.volume = zeroconvertdefault_saturate(self.volume, 1);
+		
 	if (!self.distance)
 		self.distance = 1;
 		
@@ -1598,6 +1613,7 @@ If this targets brushmodels with switchable shadows or lightstyles, the lighting
 "noise2"	sound to play on end fade
 "noise3"	sound to play on begin reverse fade
 "noise4"	sound to play on end reverse fade
+"volume"	volume for sounds (default 1.0)
 
 If BY_DISTANCE is checked, it will set alpha immediately based on how far the activator is from its origin. 
 "distance"	max distance beyond which alpha will be set to 'alpha'
@@ -1650,7 +1666,8 @@ void() target_fade =
 	self.alpha = zeroconvertdefault(self.alpha, 1);
 	self.alpha2 = zeroconvert(self.alpha2);
 	
-	if (!self.volume) self.volume = 1;
+	self.volume = zeroconvertdefault_saturate(self.volume, 1);
+
 	if (self.noise != string_null) precache_sound(self.noise);
 	if (self.noise2 != string_null) precache_sound(self.noise2);
 	if (self.noise3 != string_null) precache_sound(self.noise3);

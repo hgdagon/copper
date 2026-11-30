@@ -142,7 +142,9 @@ void() trap_spikeshooter =
 {
 	if (!SUB_ShouldSpawn()) return;
 	SetMovedir ();
-	self.volume = zeroconvertdefault(self.volume, 1);
+	
+	self.volume = zeroconvertdefault_saturate(self.volume, 1);
+	
 	self.use = shooter_once_think;
 	if (self.spawnflags & (SF_SHOOT_OGRENADE | SF_SHOOT_ROCKET))
 	{
@@ -371,8 +373,8 @@ void() trap_lightning_proxy =
 {
 	if (self.buddy.spawnflags & SF_LSHOOT_TRACKME)
 		self.buddy.enemy = self.enemy;
+	sound(self.buddy, CHAN_WEAPON, "weapons/lstart.wav", self.buddy.volume, ATTN_NORM);
 	SUB_CallAsSelf(trap_lightning_fire, self.buddy);
-	sound(self, CHAN_WEAPON, "weapons/lstart.wav", self.volume, ATTN_NORM);
 	remove(self);
 }
 
@@ -477,7 +479,7 @@ void() trap_lightning =
 	precache_sound ("misc/power.wav");
 	precache_sound ("weapons/lhit.wav");
 	
-	self.volume = zeroconvertdefault(self.volume, 1);
+	self.volume = zeroconvertdefault_saturate(self.volume, 1);
 	
 	self.state = 0;
 	self.count = 0;

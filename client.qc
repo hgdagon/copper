@@ -105,7 +105,6 @@ void() SetCoopParms =
 
 void() DecodeLevelParms =
 {
-	
 	if (world.model == "maps/start.bsp")
 		SetNewParms ();		// take away all stuff on starting new episode
 	
@@ -118,8 +117,12 @@ void() DecodeLevelParms =
 	self.ammo_cells = parm7;
 	self.armortype = parm9;
 	
-	//self.weapon = parm8;
-	W_Select(parm8);
+	if (!W_Select(parm8))
+		// your current weapon can be invalid if you fired your last shot but the
+		// animation/attack_finished aren't done yet, and if you exit the map in 
+		// this window, incoming parms have a bad .weapon
+		W_SelectBestWeapon();
+		
 	armor_set_type(self);
 }
 
@@ -913,6 +916,10 @@ void() PlayerDeathThink =
 			self.velocity = forward * normalize(self.velocity);
 	}
 
+	// fix noclip cmd hard-coded setting the player back to WALK
+	if (self.movetype != MOVETYPE_NOCLIP && self.movetype != MOVETYPE_TOSS)
+		self.movetype = MOVETYPE_TOSS;
+
 	if (self.flags & FL_GODMODE && self.deadflag)
 	{
 		CopyToBodyQueue (self);
@@ -924,8 +931,8 @@ void() PlayerDeathThink =
 		self.air_finished = time + 12;
 		self.dmg = 0;   		// initial water damage
 		
-		self.solid = SOLID_SLIDEBOX;
 		self.movetype = MOVETYPE_WALK;
+		self.solid = SOLID_SLIDEBOX;
 		setsize (self, VEC_HULL_MIN, VEC_HULL_MAX);
 		self.flags = FL_CLIENT;
 		self.customflags = 0;
@@ -1189,6 +1196,24 @@ void() WaterMove =
 		return;
 	}
 
+	if ( !(self.flags & FL_INWATER) )
+	{	// player enter water sound
+		if (self.watertype == CONTENT_LAVA)
+			sound (self, CHAN_BODY, "player/inlava.wav", 1, ATTN_NORM);
+		else if (self.watertype == CONTENT_WATER)
+		{
+			if (self.jump_flag < -300)
+				sound (self, CHAN_BODY, "player/h2ojump.wav", 1, ATTN_NORM);
+			else
+				sound (self, CHAN_BODY, "player/inh2o.wav", 1, ATTN_NORM);
+		}
+		else if (self.watertype == CONTENT_SLIME)
+			sound (self, CHAN_BODY, "player/slimbrn2.wav", 1, ATTN_NORM);
+
+		self.flags = self.flags + FL_INWATER;
+		self.dmgtime = 0;
+	}
+	
 	if (self.watertype == CONTENT_LAVA)
 	{	// do damage
 		if (self.dmgtime < time)
@@ -1213,24 +1238,6 @@ void() WaterMove =
 			self.dmgtime = time + 1;
 			T_Damage (self, world, world, 4 * self.waterlevel, DMGTYPE_SLIME);
 		}
-	}
-	
-	if ( !(self.flags & FL_INWATER) )
-	{	// player enter water sound
-		if (self.watertype == CONTENT_LAVA)
-			sound (self, CHAN_BODY, "player/inlava.wav", 1, ATTN_NORM);
-		else if (self.watertype == CONTENT_WATER)
-		{
-			if (self.jump_flag < -300)
-				sound (self, CHAN_BODY, "player/h2ojump.wav", 1, ATTN_NORM);
-			else
-				sound (self, CHAN_BODY, "player/inh2o.wav", 1, ATTN_NORM);
-		}
-		else if (self.watertype == CONTENT_SLIME)
-			sound (self, CHAN_BODY, "player/slimbrn2.wav", 1, ATTN_NORM);
-
-		self.flags = self.flags + FL_INWATER;
-		self.dmgtime = 0;
 	}
 	
 	if ( !(self.flags & FL_WATERJUMP) )
@@ -1730,6 +1737,15 @@ void(float dmgtype) ClientObituary =
 		}
 	}
 	
+	if (self.dmg_inflictor.type == "explobox")
+	{
+		bprint(self.netname);
+		bprint(" ");
+		bprint(self.dmg_inflictor.deathtype);
+		bprint("\n");
+		
+		return;
+	}
 	if (attacker.deathtype != string_null && attacker.classname != "player" )
 	{
 		bprint(self.netname);
